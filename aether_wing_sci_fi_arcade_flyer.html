@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AETHER WING // Sci-Fi Arcade Flyer</title>
+  <!-- Google Fonts for sleek futuristic typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ==========================================================================
+       RESET & BASE LAYOUT
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050510;
+      font-family: 'Rajdhani', sans-serif;
+      color: #e0f7ff;
+    }
+
+    /* Full-viewport responsive game canvas */
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    /* ==========================================================================
+       HUD & UI OVERLAYS
+       ========================================================================== */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      background: rgba(10, 16, 36, 0.72);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      box-shadow: 0 0 18px rgba(0, 243, 255, 0.15), inset 0 0 10px rgba(0, 243, 255, 0.08);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 8px 18px;
+      min-width: 115px;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .stat-box.combo-active {
+      border-color: #ff007f;
+      box-shadow: 0 0 22px rgba(255, 0, 127, 0.35), inset 0 0 12px rgba(255, 0, 127, 0.15);
+      transform: scale(1.04);
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.7);
+      line-height: 1.2;
+    }
+
+    .stat-box.combo-active .stat-value {
+      color: #ff66b2;
+      text-shadow: 0 0 12px rgba(255, 0, 127, 0.85);
+    }
+
+    /* Boost Bar inside HUD */
+    .boost-container {
+      margin-top: 6px;
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .boost-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #00f3ff, #ff007f);
+      box-shadow: 0 0 10px #00f3ff;
+      transition: width 0.08s linear;
+    }
+
+    /* Audio & Control Buttons */
+    .hud-controls {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      background: rgba(10, 16, 36, 0.78);
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      color: #00f3ff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(0, 243, 255, 0.18);
+      border-color: #00f3ff;
+      transform: translateY(-2px);
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+    }
+
+    .icon-btn:active {
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       CENTER MODAL SCREENS (START & GAME OVER)
+       ========================================================================== */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(10, 14, 35, 0.65) 0%, rgba(4, 6, 18, 0.88) 100%);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+      padding: 20px;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .overlay-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .panel {
+      max-width: 520px;
+      width: 100%;
+      background: linear-gradient(160deg, rgba(14, 22, 48, 0.92), rgba(8, 12, 28, 0.96));
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      border-radius: 22px;
+      padding: 36px 32px;
+      text-align: center;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.75),
+        0 0 40px rgba(0, 243, 255, 0.2),
+        inset 0 0 25px rgba(0, 243, 255, 0.08);
+      animation: panelFloat 4s ease-in-out infinite;
+    }
+
+    @keyframes panelFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: #ff66b2;
+      background: rgba(255, 0, 127, 0.14);
+      border: 1px solid rgba(255, 0, 127, 0.45);
+      margin-bottom: 14px;
+    }
+
+    h1.game-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(2rem, 5vw, 2.85rem);
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, #ffffff 0%, #00f3ff 50%, #ff007f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 30px rgba(0, 243, 255, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 1.05rem;
+      color: #a5c9e8;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+      text-align: left;
+    }
+
+    .control-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(0, 243, 255, 0.2);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .control-card strong {
+      display: block;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      color: #00f3ff;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .control-card span {
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
+    /* Primary Neon Action Button */
+    .btn-primary {
+      width: 100%;
+      padding: 16px 28px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: #040814;
+      background: linear-gradient(90deg, #00f3ff, #38bdf8, #00f3ff);
+      background-size: 200% auto;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(0, 243, 255, 0.55);
+      transition: all 0.25s ease;
+    }
+
+    .btn-primary:hover {
+      background-position: right center;
+      transform: translateY(-2px) scale(1.01);
+      box-shadow: 0 0 38px rgba(0, 243, 255, 0.85);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    /* Game Over Summary Stats */
+    .summary-row {
+      display: flex;
+      justify-content: space-around;
+      gap: 16px;
+      margin: 22px 0 28px;
+    }
+
+    .summary-item {
+      flex: 1;
+      background: rgba(0, 243, 255, 0.06);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      border-radius: 14px;
+      padding: 14px 10px;
+    }
+
+    .summary-item .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #94a3b8;
+    }
+
+    .summary-item .val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 900;
+      color: #fff;
+      margin-top: 4px;
+    }
+
+    .summary-item.highlight .val {
+      color: #ff66b2;
+      text-shadow: 0 0 14px rgba(255, 0, 127, 0.75);
+    }
+
+    /* Mobile Boost Button */
+    #mobileBoostBtn {
+      display: none;
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 15;
+      padding: 16px 22px;
+      border-radius: 99px;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 0.9rem;
+      letter-spacing: 1.5px;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(255, 0, 127, 0.85), rgba(124, 58, 237, 0.85));
+      border: 2px solid #ff66b2;
+      box-shadow: 0 0 24px rgba(255, 0, 127, 0.55);
+      touch-action: manipulation;
+    }
+
+    @media (max-width: 768px) {
+      .hud-top { padding: 12px 14px; }
+      .stat-box { padding: 6px 12px; min-width: 90px; }
+      .stat-value { font-size: 1.15rem; }
+      .controls-grid { grid-template-columns: 1fr; }
+      #mobileBoostBtn { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Heads-Up Display -->
+  <header class="hud-top">
+    <div class="hud-stats">
+      <div class="stat-box">
+        <div class="stat-label">Score</div>
+        <div class="stat-value" id="hudScore">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Best</div>
+        <div class="stat-value" id="hudHighScore">0</div>
+      </div>
+      <div class="stat-box" id="comboBox">
+        <div class="stat-label">Multiplier</div>
+        <div class="stat-value" id="hudCombo">x1</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Hyperdrive</div>
+        <div class="boost-container">
+          <div class="boost-fill" id="boostBar"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button class="icon-btn" id="audioToggleBtn" aria-label="Toggle Audio">
+        <span id="audioIcon">🔊</span>
+        <span id="audioText">SYNTH ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Boost Trigger -->
+  <button id="mobileBoostBtn">⚡ BOOST</button>
+
+  <!-- Start Screen Modal -->
+  <section class="overlay-screen" id="startScreen">
+    <div class="panel">
+      <div class="badge">Sector 09 // Synthwave Run</div>
+      <h1 class="game-title">AETHER WING</h1>
+      <p class="subtitle">
+        Pilot your experimental starfighter through an orbital defense grid. Dodge laser gates, plasma drones, and asteroids while harvesting energy cores.
+      </p>
+
+      <div class="controls-grid">
+        <div class="control-card">
+          <strong>DESKTOP FLIGHT</strong>
+          <span>W/S or ↑/↓ Arrows to steer<br>SPACE or SHIFT for Hyper-Boost</span>
+        </div>
+        <div class="control-card">
+          <strong>TOUCH / MOUSE</strong>
+          <span>Drag anywhere to guide ship<br>Tap Boost button for speed</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="startBtn">LAUNCH MISSION</button>
+    </div>
+  </section>
+
+  <!-- Game Over Screen Modal -->
+  <section class="overlay-screen hidden" id="gameOverScreen">
+    <div class="panel">
+      <div class="badge" style="color: #00f3ff; border-color: rgba(0,243,255,0.45); background: rgba(0,243,255,0.12);">Hull Breached</div>
+      <h1 class="game-title">SYSTEM OFFLINE</h1>
+      <p class="subtitle" id="deathReason">Your starfighter collided with an orbital hazard.</p>
+
+      <div class="summary-row">
+        <div class="summary-item">
+          <div class="label">Final Score</div>
+          <div class="val" id="finalScore">0</div>
+        </div>
+        <div class="summary-item highlight">
+          <div class="label">All-Time Best</div>
+          <div class="val" id="finalHighScore">0</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="restartBtn">REDEPLOY FIGHTER</button>
+    </div>
+  </section>
+
+  <!-- Main Interactive Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    /**
+     * ============================================================================
+     * AETHER WING — Self-Contained Sci-Fi Plane Arcade Game
+     * Built with HTML5 Canvas + Procedural Web Audio API Synthwave Engine
+     * Ready for zero-config static deployment on Vercel from GitHub.
+     * ============================================================================
+     */
+
+    // ==========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (Music + SFX without external MP3 files)
+    // ==========================================================================
+    class SynthAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.isMuted = false;
+        this.isPlayingMusic = false;
+        this.masterGain = null;
+        this.musicTimer = null;
+        this.step = 0;
+        // D minor / Dorian cyber-synthwave bass & arpeggio frequencies
+        this.bassNotes = [73.42, 73.42, 87.31, 73.42, 65.41, 65.41, 82.41, 98.00]; // D2, F2, C2, E2, G2
+        this.arpNotes = [293.66, 349.23, 440.00, 523.25, 440.00, 349.23, 329.63, 261.63];
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.isMuted ? 0 : 0.35;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.35, this.ctx.currentTime, 0.04);
+        }
+        return this.isMuted;
+      }
+
+      startMusic() {
+        this.init();
+        if (this.isPlayingMusic) return;
+        this.isPlayingMusic = true;
+        this.step = 0;
+
+        // 132 BPM 16th-note sequencer (~113ms per step)
+        this.musicTimer = setInterval(() => {
+          if (this.isMuted || !this.ctx || this.ctx.state !== 'running') return;
+          this.playSequencerStep(this.step);
+          this.step = (this.step + 1) % 16;
+        }, 115);
+      }
+
+      stopMusic() {
+        this.isPlayingMusic = false;
+        if (this.musicTimer) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+      }
+
+      playSequencerStep(step) {
+        const now = this.ctx.currentTime;
+
+        // Driving Synthwave Bassline (every 8th note)
+        if (step % 2 === 0) {
+          const bassFreq = this.bassNotes[(step / 2) % this.bassNotes.length];
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(bassFreq, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(420, now);
+          filter.frequency.exponentialRampToValueAtTime(110, now + 0.18);
+
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+
+          osc.start(now);
+          osc.stop(now + 0.21);
+        }
+
+        // Shimmering Cyber Arpeggio
+        const arpFreq = this.arpNotes[step % this.arpNotes.length] * (step >= 8 ? 1.5 : 1);
+        const arpOsc = this.ctx.createOscillator();
+        const arpGain = this.ctx.createGain();
+        arpOsc.type = 'triangle';
+        arpOsc.frequency.setValueAtTime(arpFreq, now);
+
+        arpGain.gain.setValueAtTime(0.08, now);
+        arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+        arpOsc.connect(arpGain);
+        arpGain.connect(this.masterGain);
+        arpOsc.start(now);
+        arpOsc.stop(now + 0.11);
+
+        // Kick drum on beats 0, 4, 8, 12
+        if (step % 4 === 0) {
+          const kickOsc = this.ctx.createOscillator();
+          const kickGain = this.ctx.createGain();
+          kickOsc.type = 'sine';
+          kickOsc.frequency.setValueAtTime(135, now);
+          kickOsc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+
+          kickGain.gain.setValueAtTime(0.45, now);
+          kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+          kickOsc.connect(kickGain);
+          kickGain.connect(this.masterGain);
+          kickOsc.start(now);
+          kickOsc.stop(now + 0.15);
+        }
+
+        // Crisp Hi-Hat on off-beats
+        if (step % 2 === 1) {
+          this.playNoiseBurst(0.03, 7000, 0.04);
+        }
+      }
+
+      playNoiseBurst(duration, highpassFreq, volume) {
+        if (!this.ctx || this.isMuted) return;
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = highpassFreq;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        noise.start();
+      }
+
+      // SFX: Energy Orb Pickup
+      playOrbCollect(combo) {
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        const baseFreq = 520 + Math.min(combo, 10) * 65;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, now + 0.14);
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.17);
+      }
+
+      // SFX: Hyper-Boost Ignition
+      playBoost() {
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(480, now + 0.25);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      // SFX: Near Miss Whoosh
+      playNearMiss() {
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.18);
+
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+
+      // SFX: Ship Explosion
+      playExplosion() {
+        if (!this.ctx || this.isMuted) return;
+        const now = this.ctx.currentTime;
+        this.playNoiseBurst(0.65, 120, 0.55);
+
+        const sub = this.ctx.createOscillator();
+        const subGain = this.ctx.createGain();
+        sub.type = 'sawtooth';
+        sub.frequency.setValueAtTime(110, now);
+        sub.frequency.exponentialRampToValueAtTime(24, now + 0.6);
+
+        subGain.gain.setValueAtTime(0.5, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+        sub.connect(subGain);
+        subGain.connect(this.masterGain);
+        sub.start(now);
+        sub.stop(now + 0.66);
+      }
+    }
+
+    // ==========================================================================
+    // 2. GAME STATE & CONFIGURATION
+    // ==========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const audio = new SynthAudioEngine();
+
+    // DOM Elements
+    const hudScore = document.getElementById('hudScore');
+    const hudHighScore = document.getElementById('hudHighScore');
+    const hudCombo = document.getElementById('hudCombo');
+    const comboBox = document.getElementById('comboBox');
+    const boostBar = document.getElementById('boostBar');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const finalScoreEl = document.getElementById('finalScore');
+    const finalHighScoreEl = document.getElementById('finalHighScore');
+    const deathReasonEl = document.getElementById('deathReason');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const audioIcon = document.getElementById('audioIcon');
+    const audioText = document.getElementById('audioText');
+    const mobileBoostBtn = document.getElementById('mobileBoostBtn');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    // Persistent High Score
+    let highScore = parseInt(localStorage.getItem('aether_wing_highscore') || '0', 10);
+    hudHighScore.textContent = highScore.toLocaleString();
+
+    const state = {
+      mode: 'MENU', // 'MENU' | 'PLAYING' | 'GAMEOVER'
+      score: 0,
+      distance: 0,
+      combo: 1,
+      comboTimer: 0,
+      baseSpeed: 380,
+      currentSpeed: 380,
+      gridOffset: 0,
+      shakeTime: 0,
+      shakeIntensity: 0,
+      lastTime: 0,
+      spawnTimer: 0,
+      orbTimer: 0
+    };
+
+    // Input Tracking
+    const input = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      boost: false,
+      pointerActive: false,
+      pointerY: null,
+      pointerX: null
+    };
+
+    // Player Starfighter Entity
+    const player = {
+      x: 140,
+      y: height * 0.5,
+      vx: 0,
+      vy: 0,
+      radius: 18,
+      tilt: 0,
+      boostEnergy: 100,
+      isBoosting: false,
+      trail: []
+    };
+
+    // Entity Pools
+    let stars = [];
+    let planets = [];
+    let obstacles = [];
+    let orbs = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    // ==========================================================================
+    // 3. RESIZE & PARALLAX WORLD INITIALIZATION
+    // ==========================================================================
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      player.x = Math.min(Math.max(90, width * 0.16), 220);
+      if (state.mode === 'MENU') {
+        player.y = height * 0.5;
+      }
+    }
+
+    function initBackgroundWorld() {
+      stars = [];
+      const starCount = Math.floor((width * height) / 7500);
+      for (let i = 0; i < starCount; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          size: Math.random() * 2.2 + 0.5,
+          speedFactor: Math.random() * 0.65 + 0.15,
+          alpha: Math.random() * 0.7 + 0.3,
+          color: Math.random() > 0.8 ? '#00f3ff' : (Math.random() > 0.85 ? '#ff66b2' : '#ffffff')
+        });
+      }
+
+      planets = [
+        {
+          x: width * 0.78,
+          y: height * 0.28,
+          radius: Math.min(width, height) * 0.14,
+          speedFactor: 0.04,
+          color1: '#1e1b4b',
+          color2: '#312e81',
+          ringColor: 'rgba(0, 243, 255, 0.22)'
+        },
+        {
+          x: width * 0.35,
+          y: height * 0.72,
+          radius: Math.min(width, height) * 0.06,
+          speedFactor: 0.08,
+          color1: '#3b0764',
+          color2: '#701a75',
+          ringColor: null
+        }
+      ];
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      initBackgroundWorld();
+    });
+
+    // ==========================================================================
+    // 4. INPUT LISTENERS (Keyboard, Mouse, Touch)
+    // ==========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'KeyW'].includes(e.code)) input.up = true;
+      if (['ArrowDown', 'KeyS'].includes(e.code)) input.down = true;
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) input.left = true;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) input.right = true;
+      if (['Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+        if (!input.boost && state.mode === 'PLAYING' && player.boostEnergy > 15) {
+          audio.playBoost();
+        }
+        input.boost = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['ArrowUp', 'KeyW'].includes(e.code)) input.up = false;
+      if (['ArrowDown', 'KeyS'].includes(e.code)) input.down = false;
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) input.left = false;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) input.right = false;
+      if (['Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) input.boost = false;
+    });
+
+    // Pointer / Touch Controls for intuitive mobile & mouse flight
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'PLAYING') return;
+      input.pointerActive = true;
+      input.pointerY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!input.pointerActive || state.mode !== 'PLAYING') return;
+      input.pointerY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => {
+      input.pointerActive = false;
+      input.pointerY = null;
+    });
+
+    // Mobile Boost Button
+    mobileBoostBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (state.mode === 'PLAYING' && player.boostEnergy > 15) {
+        audio.playBoost();
+      }
+      input.boost = true;
+    });
+    mobileBoostBtn.addEventListener('pointerup', (e) => {
+      e.stopPropagation();
+      input.boost = false;
+    });
+    mobileBoostBtn.addEventListener('pointerleave', () => {
+      input.boost = false;
+    });
+
+    // Audio Mute/Unmute Button
+    audioToggleBtn.addEventListener('click', () => {
+      audio.init();
+      const muted = audio.toggleMute();
+      audioIcon.textContent = muted ? '🔇' : '🔊';
+      audioText.textContent = muted ? 'MUTED' : 'SYNTH ON';
+    });
+
+    // Start & Restart Buttons
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+
+    // ==========================================================================
+    // 5. GAME LIFECYCLE & SPAWNERS
+    // ==========================================================================
+    function startGame() {
+      audio.init();
+      audio.startMusic();
+
+      state.mode = 'PLAYING';
+      state.score = 0;
+      state.distance = 0;
+      state.combo = 1;
+      state.comboTimer = 0;
+      state.baseSpeed = 400;
+      state.currentSpeed = 400;
+      state.shakeTime = 0;
+      state.spawnTimer = 0.6;
+      state.orbTimer = 0.4;
+
+      player.x = Math.min(Math.max(90, width * 0.16), 220);
+      player.y = height * 0.5;
+      player.vy = 0;
+      player.tilt = 0;
+      player.boostEnergy = 100;
+      player.isBoosting = false;
+      player.trail = [];
+
+      obstacles = [];
+      orbs = [];
+      particles = [];
+      floatingTexts = [];
+
+      updateHUD();
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+    }
+
+    function triggerGameOver(reason) {
+      if (state.mode === 'GAMEOVER') return;
+      state.mode = 'GAMEOVER';
+      audio.playExplosion();
+      triggerShake(0.55, 18);
+
+      // Massive particle explosion
+      spawnExplosion(player.x, player.y, '#00f3ff', 35);
+      spawnExplosion(player.x, player.y, '#ff007f', 35);
+      spawnExplosion(player.x, player.y, '#ffffff', 20);
+
+      const finalIntScore = Math.floor(state.score);
+      if (finalIntScore > highScore) {
+        highScore = finalIntScore;
+        localStorage.setItem('aether_wing_highscore', highScore.toString());
+        hudHighScore.textContent = highScore.toLocaleString();
+      }
+
+      finalScoreEl.textContent = finalIntScore.toLocaleString();
+      finalHighScoreEl.textContent = highScore.toLocaleString();
+      deathReasonEl.textContent = reason;
+
+      setTimeout(() => {
+        gameOverScreen.classList.remove('hidden');
+      }, 650);
+    }
+
+    function triggerShake(duration, intensity) {
+      state.shakeTime = duration;
+      state.shakeIntensity = intensity;
+    }
+
+    function spawnFloatingText(x, y, text, color) {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 1.0,
+        vy: -55
+      });
+    }
+
+    function spawnExplosion(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 280 + 60;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 4 + 1.5,
+          color,
+          life: 1.0,
+          decay: Math.random() * 1.4 + 0.8
+        });
+      }
+    }
+
+    // Spawn Varied Sci-Fi Obstacles
+    function spawnObstacle() {
+      const margin = 85;
+      const playableHeight = height - margin * 2;
+      const roll = Math.random();
+
+      if (roll < 0.36) {
+        // 1. LASER GATE (Top & Bottom Pylons with lethal beam or narrow gap)
+        const gapHeight = Math.max(135, 215 - (state.currentSpeed - 400) * 0.14);
+        const gapCenterY = margin + gapHeight * 0.5 + Math.random() * (playableHeight - gapHeight);
+        obstacles.push({
+          type: 'LASER_GATE',
+          x: width + 80,
+          gapCenterY,
+          gapHeight,
+          width: 26,
+          pulse: Math.random() * Math.PI * 2,
+          nearMissed: false
+        });
+      } else if (roll < 0.72) {
+        // 2. PLASMA SEEKER DRONE (Oscillates vertically with glowing core)
+        const startY = margin + Math.random() * playableHeight;
+        obstacles.push({
+          type: 'PLASMA_DRONE',
+          x: width + 60,
+          y: startY,
+          baseY: startY,
+          radius: 22,
+          amp: Math.random() * 75 + 35,
+          freq: Math.random() * 2.5 + 2.0,
+          phase: Math.random() * Math.PI * 2,
+          rot: 0,
+          nearMissed: false
+        });
+      } else {
+        // 3. CYBER ASTEROID / ORBITAL DEBRIS
+        const radius = Math.random() * 22 + 22;
+        const y = margin + Math.random() * playableHeight;
+        const vertices = [];
+        const points = 9;
+        for (let i = 0; i < points; i++) {
+          const a = (i / points) * Math.PI * 2;
+          const r = radius * (0.78 + Math.random() * 0.38);
+          vertices.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+        }
+        obstacles.push({
+          type: 'ASTEROID',
+          x: width + 80,
+          y,
+          vy: (Math.random() - 0.5) * 90,
+          radius,
+          rot: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 3.2,
+          vertices,
+          nearMissed: false
+        });
+      }
+    }
+
+    // Spawn Collectible Energy Cores
+    function spawnOrbCluster() {
+      const margin = 95;
+      const startY = margin + Math.random() * (height - margin * 2);
+      const count = Math.random() > 0.5 ? 3 : 1;
+      for (let i = 0; i < count; i++) {
+        orbs.push({
+          x: width + 60 + i * 48,
+          y: startY + Math.sin(i * 0.9) * 28,
+          radius: 13,
+          pulse: i * 0.6
+        });
+      }
+    }
+
+    // ==========================================================================
+    // 6. UPDATE LOOP (Physics, Collisions, Scoring)
+    // ==========================================================================
+    function update(dt) {
+      // Update Parallax Stars
+      const scrollSpeed = state.mode === 'PLAYING' ? state.currentSpeed : 140;
+      for (const s of stars) {
+        s.x -= scrollSpeed * s.speedFactor * dt;
+        if (s.x < 0) {
+          s.x = width;
+          s.y = Math.random() * height;
+        }
+      }
+
+      // Update Distant Planets
+      for (const p of planets) {
+        p.x -= scrollSpeed * p.speedFactor * dt;
+        if (p.x + p.radius * 2 < 0) {
+          p.x = width + p.radius * 2;
+        }
+      }
+
+      // Update Synthwave Floor/Ceiling Grid
+      state.gridOffset = (state.gridOffset + scrollSpeed * dt) % 60;
+
+      // Screen Shake Decay
+      if (state.shakeTime > 0) {
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= pt.decay * dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      // Update Floating Score Popups
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt * 1.1;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      if (state.mode === 'MENU') {
+        // Gentle hover animation on title screen
+        player.y = height * 0.5 + Math.sin(performance.now() * 0.003) * 18;
+        player.tilt = Math.cos(performance.now() * 0.003) * 0.08;
+        emitEngineTrail();
+        return;
+      }
+
+      if (state.mode !== 'PLAYING') return;
+
+      // Difficulty & Speed Ramp
+      state.baseSpeed = Math.min(820, 400 + state.distance * 0.045);
+
+      // Hyper-Boost Logic
+      if (input.boost && player.boostEnergy > 2) {
+        player.isBoosting = true;
+        player.boostEnergy = Math.max(0, player.boostEnergy - 38 * dt);
+        state.currentSpeed = state.baseSpeed * 1.55;
+      } else {
+        player.isBoosting = false;
+        player.boostEnergy = Math.min(100, player.boostEnergy + 18 * dt);
+        state.currentSpeed += (state.baseSpeed - state.currentSpeed) * 8 * dt;
+      }
+
+      // Player Vertical Flight Movement
+      const accel = 2200;
+      const maxVel = 560;
+      if (input.pointerActive && input.pointerY !== null) {
+        const diffY = input.pointerY - player.y;
+        player.vy = Math.max(-maxVel * 1.2, Math.min(maxVel * 1.2, diffY * 9));
+      } else {
+        if (input.up) player.vy -= accel * dt;
+        if (input.down) player.vy += accel * dt;
+        if (!input.up && !input.down) {
+          player.vy *= Math.pow(0.0015, dt); // Smooth damping
+        }
+        player.vy = Math.max(-maxVel, Math.min(maxVel, player.vy));
+      }
+
+      player.y += player.vy * dt;
+
+      // Clamp to Grid Ceiling & Floor
+      const boundary = 46;
+      if (player.y < boundary) {
+        player.y = boundary;
+        player.vy = 0;
+      } else if (player.y > height - boundary) {
+        player.y = height - boundary;
+        player.vy = 0;
+      }
+
+      // Banking Tilt Animation
+      const targetTilt = (player.vy / maxVel) * 0.36;
+      player.tilt += (targetTilt - player.tilt) * 12 * dt;
+
+      emitEngineTrail();
+
+      // Distance & Score Progression
+      const distStep = state.currentSpeed * dt * 0.1;
+      state.distance += distStep;
+      state.score += distStep * state.combo * (player.isBoosting ? 1.5 : 1);
+
+      // Combo Decay Timer
+      if (state.combo > 1) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) {
+          state.combo = 1;
+        }
+      }
+
+      // Spawn Obstacles & Energy Orbs
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnObstacle();
+        const interval = Math.max(0.68, 1.55 - (state.currentSpeed - 400) * 0.0018);
+        state.spawnTimer = interval;
+      }
+
+      state.orbTimer -= dt;
+      if (state.orbTimer <= 0) {
+        spawnOrbCluster();
+        state.orbTimer = 2.1 + Math.random() * 1.2;
+      }
+
+      // Update & Check Energy Orbs
+      for (let i = orbs.length - 1; i >= 0; i--) {
+        const orb = orbs[i];
+        orb.x -= state.currentSpeed * dt;
+        orb.pulse += dt * 6;
+
+        const dx = player.x - orb.x;
+        const dy = player.y - orb.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Slight magnetic pull when close
+        if (dist < 110) {
+          orb.x += dx * 4 * dt;
+          orb.y += dy * 4 * dt;
+        }
+
+        if (dist < player.radius + orb.radius + 6) {
+          state.combo = Math.min(10, state.combo + 1);
+          state.comboTimer = 4.2;
+          const bonus = 100 * state.combo;
+          state.score += bonus;
+          player.boostEnergy = Math.min(100, player.boostEnergy + 14);
+
+          audio.playOrbCollect(state.combo);
+          spawnExplosion(orb.x, orb.y, '#00f3ff', 12);
+          spawnFloatingText(orb.x, orb.y - 12, `+${bonus}`, '#00f3ff');
+          orbs.splice(i, 1);
+          continue;
+        }
+
+        if (orb.x < -50) orbs.splice(i, 1);
+      }
+
+      // Update & Check Obstacles
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= state.currentSpeed * dt;
+
+        if (obs.type === 'LASER_GATE') {
+          obs.pulse += dt * 5;
+          const halfGap = obs.gapHeight * 0.5;
+          const topBeamBottom = obs.gapCenterY - halfGap;
+          const bottomBeamTop = obs.gapCenterY + halfGap;
+
+          // Horizontal overlap with gate
+          if (Math.abs(player.x - obs.x) < player.radius + obs.width * 0.45) {
+            if (player.y - player.radius < topBeamBottom || player.y + player.radius > bottomBeamTop) {
+              triggerGameOver('Sliced by an orbital plasma laser gate.');
+              return;
+            }
+          }
+
+          // Near-miss bonus check
+          if (!obs.nearMissed && obs.x < player.x - 25) {
+            obs.nearMissed = true;
+            const clearance = Math.min(
+              Math.abs((player.y - player.radius) - topBeamBottom),
+              Math.abs(bottomBeamTop - (player.y + player.radius))
+            );
+            if (clearance < 24) {
+              const nmBonus = 150 * state.combo;
+              state.score += nmBonus;
+              audio.playNearMiss();
+              spawnFloatingText(player.x + 20, player.y - 25, `NEAR MISS +${nmBonus}`, '#ff66b2');
+            }
+          }
+        } else if (obs.type === 'PLASMA_DRONE') {
+          obs.phase += obs.freq * dt;
+          obs.y = obs.baseY + Math.sin(obs.phase) * obs.amp;
+          obs.rot += 3.5 * dt;
+
+          const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+          if (dist < player.radius + obs.radius - 4) {
+            triggerGameOver('Intercepted by an autonomous plasma drone.');
+            return;
+          }
+          if (!obs.nearMissed && obs.x < player.x && dist < player.radius + obs.radius + 26) {
+            obs.nearMissed = true;
+            const nmBonus = 150 * state.combo;
+            state.score += nmBonus;
+            audio.playNearMiss();
+            spawnFloatingText(player.x + 20, player.y - 25, `CLOSE CALL +${nmBonus}`, '#ff66b2');
+          }
+        } else if (obs.type === 'ASTEROID') {
+          obs.y += obs.vy * dt;
+          obs.rot += obs.rotSpeed * dt;
+
+          const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+          if (dist < player.radius + obs.radius * 0.85) {
+            triggerGameOver('Hull shattered by high-velocity space debris.');
+            return;
+          }
+        }
+
+        if (obs.x < -120) obstacles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function emitEngineTrail() {
+      const exhaustX = player.x - Math.cos(player.tilt) * 26;
+      const exhaustY = player.y - Math.sin(player.tilt) * 26;
+      particles.push({
+        x: exhaustX,
+        y: exhaustY + (Math.random() - 0.5) * 5,
+        vx: -(state.currentSpeed * 0.45 + Math.random() * 80),
+        vy: (Math.random() - 0.5) * 35,
+        size: player.isBoosting ? Math.random() * 5 + 3 : Math.random() * 3.5 + 1.5,
+        color: player.isBoosting ? '#ff007f' : '#00f3ff',
+        life: 1.0,
+        decay: player.isBoosting ? 3.2 : 4.2
+      });
+    }
+
+    function updateHUD() {
+      hudScore.textContent = Math.floor(state.score).toLocaleString();
+      hudCombo.textContent = `x${state.combo}`;
+      if (state.combo > 1) {
+        comboBox.classList.add('combo-active');
+      } else {
+        comboBox.classList.remove('combo-active');
+      }
+      boostBar.style.width = `${player.boostEnergy}%`;
+    }
+
+    // ==========================================================================
+    // 7. RENDERING ENGINE (Cyberpunk Neon Aesthetics & Glow Effects)
+    // ==========================================================================
+    function render() {
+      ctx.save();
+
+      // Apply Screen Shake
+      if (state.shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * state.shakeIntensity;
+        const dy = (Math.random() - 0.5) * state.shakeIntensity;
+        ctx.translate(dx, dy);
+      }
+
+      // 1. Deep Space Gradient Backdrop
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+      bgGrad.addColorStop(0, '#040512');
+      bgGrad.addColorStop(0.5, '#090d24');
+      bgGrad.addColorStop(1, '#120826');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // 2. Parallax Planets
+      for (const p of planets) {
+        const pGrad = ctx.createRadialGradient(
+          p.x - p.radius * 0.3,
+          p.y - p.radius * 0.3,
+          p.radius * 0.1,
+          p.x,
+          p.y,
+          p.radius
+        );
+        pGrad.addColorStop(0, p.color2);
+        pGrad.addColorStop(1, p.color1);
+
+        ctx.fillStyle = pGrad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (p.ringColor) {
+          ctx.strokeStyle = p.ringColor;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.radius * 1.75, p.radius * 0.35, -0.25, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 3. Parallax Starfield
+      for (const s of stars) {
+        ctx.globalAlpha = s.alpha;
+        ctx.fillStyle = s.color;
+        if (player.isBoosting) {
+          // Warp speed streak lines when boosting
+          ctx.fillRect(s.x, s.y, s.size * 6, s.size * 0.8);
+        } else {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1.0;
+
+      // 4. Scrolling Synthwave Horizon Ceiling & Floor Grid
+      drawSynthwaveBounds();
+
+      // 5. Collectible Energy Orbs
+      for (const orb of orbs) {
+        const glowRadius = orb.radius + Math.sin(orb.pulse) * 3;
+        ctx.save();
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = '#00f3ff';
+
+        // Outer energy halo
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, glowRadius + 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner diamond crystal
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(orb.x, orb.y - orb.radius);
+        ctx.lineTo(orb.x + orb.radius * 0.75, orb.y);
+        ctx.lineTo(orb.x, orb.y + orb.radius);
+        ctx.lineTo(orb.x - orb.radius * 0.75, orb.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 6. Sci-Fi Obstacles
+      for (const obs of obstacles) {
+        if (obs.type === 'LASER_GATE') {
+          drawLaserGate(obs);
+        } else if (obs.type === 'PLASMA_DRONE') {
+          drawPlasmaDrone(obs);
+        } else if (obs.type === 'ASTEROID') {
+          drawAsteroid(obs);
+        }
+      }
+
+      // 7. Particles (Thruster flames, explosions)
+      for (const pt of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 8. Player Sci-Fi Fighter Jet (if not blown up)
+      if (state.mode !== 'GAMEOVER') {
+        drawPlayerStarfighter();
+      }
+
+      // 9. Floating Score Popups
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = '900 18px Orbitron, sans-serif';
+        ctx.fillStyle = ft.color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawSynthwaveBounds() {
+      const boundH = 34;
+      ctx.save();
+      // Top & Bottom dark cyber rails
+      ctx.fillStyle = 'rgba(12, 10, 32, 0.85)';
+      ctx.fillRect(0, 0, width, boundH);
+      ctx.fillRect(0, height - boundH, width, boundH);
+
+      // Neon border lines
+      ctx.strokeStyle = '#ff007f';
+      ctx.lineWidth = 2;
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = '#ff007f';
+
+      ctx.beginPath();
+      ctx.moveTo(0, boundH);
+      ctx.lineTo(width, boundH);
+      ctx.moveTo(0, height - boundH);
+      ctx.lineTo(width, height - boundH);
+      ctx.stroke();
+
+      // Scrolling grid ticks
+      ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let x = -state.gridOffset; x < width; x += 60) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x - 20, boundH);
+        ctx.moveTo(x, height);
+        ctx.lineTo(x - 20, height - boundH);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLaserGate(obs) {
+      const halfGap = obs.gapHeight * 0.5;
+      const topEnd = obs.gapCenterY - halfGap;
+      const botStart = obs.gapCenterY + halfGap;
+      const pulseAlpha = 0.75 + Math.sin(obs.pulse) * 0.25;
+
+      ctx.save();
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = '#ff0055';
+
+      // Laser beams (Top & Bottom)
+      ctx.fillStyle = `rgba(255, 0, 85, ${pulseAlpha})`;
+      ctx.fillRect(obs.x - 5, 34, 10, Math.max(0, topEnd - 34));
+      ctx.fillRect(obs.x - 5, botStart, 10, Math.max(0, height - 34 - botStart));
+
+      // Hot white laser core
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(obs.x - 1.5, 34, 3, Math.max(0, topEnd - 34));
+      ctx.fillRect(obs.x - 1.5, botStart, 3, Math.max(0, height - 34 - botStart));
+
+      // Emitter nodes at gap edges
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#00f3ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(obs.x, topEnd, 9, 0, Math.PI * 2);
+      ctx.arc(obs.x, botStart, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlasmaDrone(obs) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.rot);
+
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = '#ff007f';
+
+      // Rotating outer blades
+      ctx.strokeStyle = '#ff007f';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(obs.radius + 5, -5);
+        ctx.lineTo(obs.radius + 5, 5);
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Armored core
+      ctx.fillStyle = '#18182f';
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing eye
+      ctx.fillStyle = '#ff3366';
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawAsteroid(obs) {
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.rot);
+
+      ctx.fillStyle = '#14192d';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+
+      ctx.beginPath();
+      obs.vertices.forEach((v, idx) => {
+        if (idx === 0) ctx.moveTo(v.x, v.y);
+        else ctx.lineTo(v.x, v.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner crystal fracture line
+      ctx.strokeStyle = 'rgba(0, 243, 255, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(obs.vertices[0].x * 0.5, obs.vertices[0].y * 0.5);
+      ctx.lineTo(obs.vertices[4].x * 0.5, obs.vertices[4].y * 0.5);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPlayerStarfighter() {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.tilt);
+
+      // Hyper-Boost Shield Aura
+      if (player.isBoosting) {
+        ctx.strokeStyle = 'rgba(255, 0, 127, 0.75)';
+        ctx.lineWidth = 2.5;
+        ctx.shadowBlur = 20;
+        ctx.shadowColor = '#ff007f';
+        ctx.beginPath();
+        ctx.ellipse(2, 0, 36, 20, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Glowing Engine Thruster Cone
+      const flameLen = (player.isBoosting ? 34 : 20) + Math.random() * 10;
+      const flameGrad = ctx.createLinearGradient(-22, 0, -22 - flameLen, 0);
+      flameGrad.addColorStop(0, '#ffffff');
+      flameGrad.addColorStop(0.4, player.isBoosting ? '#ff007f' : '#00f3ff');
+      flameGrad.addColorStop(1, 'transparent');
+
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(-20, -6);
+      ctx.lineTo(-22 - flameLen, 0);
+      ctx.lineTo(-20, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main Swept-Wing Fuselage
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = '#00f3ff';
+
+      // Rear Wings
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#00f3ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-22, -22);
+      ctx.lineTo(-16, 0);
+      ctx.lineTo(-22, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Forward Dart Hull
+      const hullGrad = ctx.createLinearGradient(-20, 0, 28, 0);
+      hullGrad.addColorStop(0, '#1e293b');
+      hullGrad.addColorStop(1, '#e0f2fe');
+
+      ctx.fillStyle = hullGrad;
+      ctx.beginPath();
+      ctx.moveTo(28, 0);
+      ctx.lineTo(-18, -10);
+      ctx.lineTo(-12, 0);
+      ctx.lineTo(-18, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Neon Cockpit Canopy
+      ctx.fillStyle = '#ff007f';
+      ctx.beginPath();
+      ctx.ellipse(4, 0, 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // ==========================================================================
+    // 8. MAIN ANIMATION LOOP
+    // ==========================================================================
+    function gameLoop(timestamp) {
+      if (!state.lastTime) state.lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+      state.lastTime = timestamp;
+
+      update(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Boot up the game cleanly on window load
+    window.onload = function () {
+      resizeCanvas();
+      initBackgroundWorld();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
